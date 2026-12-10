@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18">
+        <!-- Target Outer Ring -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M36,6C19.43,6 6,19.43 6,36C6,52.57 19.43,66 36,66C52.57,66 66,52.57 66,36C66,19.43 52.57,6 36,6ZM36,60C22.76,60 12,49.24 12,36C12,22.76 22.76,12 36,12C49.24,12 60,22.76 60,36C60,49.24 49.24,60 36,60Z"/>
+        <!-- Task Checkmark -->
+        <path
+            android:fillColor="#FFD54F"
+            android:pathData="M31.2,46.8L19.2,34.8L23.4,30.6L31.2,38.4L48.6,21L52.8,25.2Z"/>
+    </group>
+</vector>

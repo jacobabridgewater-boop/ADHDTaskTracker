@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADHD Task Tracker Dashboard</title>
+    <style>
+        /* Neo-Brutalist Base Styles */
+        :root {
+            --bg-color: #f0f0f0;
+            --box-bg: white;
+            --text-color: #333;
+            --accent-color: #6200EE;
+            --border-color: #333;
+            --timer-border: #ff6b6b;
+            --timer-paused: #ecc94b;
+            --timer-done: #38a169;
+        }
+
+        /* Custom Themes */
+        body.theme-ocean { --accent-color: #0077be; --bg-color: #e0f7fa; }
+        body.theme-forest { --accent-color: #2e7d32; --bg-color: #f1f8e9; }
+        body.theme-lava { --accent-color: #c62828; --bg-color: #fffde7; }
+        body.theme-dark {
+            --bg-color: #1a1a1a;
+            --box-bg: #2d2d2d;
+            --text-color: #f0f0f0;
+            --accent-color: #bb86fc;
+            --border-color: #f0f0f0;
+        }
+
+        body {
+            font-family: sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+        .box {
+            background: var(--box-bg);
+            border: 2px solid var(--border-color);
+            padding: 15px;
+        }
+        .row-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .energy-btn {
+            flex: 1;
+            padding: 15px 5px;
+            text-align: center;
+            border: 2px solid var(--border-color);
+            background: var(--box-bg);
+            color: var(--text-color);
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .energy-btn.active {
+            background: var(--accent-color);
+            color: white;
+        }
+        .task-container {
+            display: flex;
+            border: 2px solid var(--border-color);
+            background: var(--box-bg);
+        }
+        .current-task {
+            flex: 1.8;
+            border-right: 2px solid var(--border-color);
+            padding: 10px;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+        .current-task h3 { margin-top: 0; margin-bottom: 8px; font-size: 1.1rem; }
+        .self-care {
+            flex: 1;
+            padding: 10px;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+        ul { margin: 0; padding-left: 20px; }
+        .upcoming-list { padding-left: 0; margin: 0; }
+        .upcoming-list li {
+            list-style: none;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: grab;
+        }
+        .upcoming-list li:active {
+            cursor: grabbing;
+        }
+        .drag-over {
+            background: #e2e8f0 !important;
+            border: 2px dashed var(--accent-color) !important;
+        }
+        .upcoming-list li:last-child { border-bottom: none; }
+        .queue-section h4 { text-transform: uppercase; font-size: 0.8rem; color: #666; }
+
+        .action-btn {
+            padding: 10px 20px;
+            background: #ddd;
+            color: #333;
+            border: 2px solid #333;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .task-item-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex-shrink: 0;
+            min-width: 50px;
+        }
+        .mini-btn {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            background: #eee;
+            color: #333;
+            border: 1.5px solid #333;
+            cursor: pointer;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 3px;
+        }
+        .center-btn-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            margin: 8px 0;
+            text-align: center;
+        }
+
+        /* Pomodoro */
+        .pomodoro-container {
+            background: var(--box-bg);
+            padding: 15px;
+            border: 2px solid var(--timer-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .timer-display { font-size: 1.5rem; font-weight: 700; }
+        .status-label { font-size: 1rem; text-transform: uppercase; font-weight: 600; color: var(--text-color); opacity: 0.7; }
+
+        /* Motivation Banner */
+        .motivation-banner {
+            background: var(--box-bg);
+            border: 2px dashed var(--accent-color);
+            padding: 12px;
+            text-align: center;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        /* Modal / Overlay System */
+        .modal-overlay {
+            display: none; /* Hidden by default */
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            color: #333;
+            border: 4px solid #333;
+            padding: 20px;
+            width: 90%;
+            max-width: 450px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .close-modal {
+            position: absolute;
+            top: 10px; right: 15px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Form Inputs */
+        .field { margin: 15px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="date"], input[type="time"], textarea, select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 2px solid #333;
+        }
+        .slider-row { display: flex; align-items: center; gap: 10px; }
+        input[type="range"] { flex-grow: 1; }
+        .val-badge { font-weight: bold; min-width: 20px; text-align: center; }
+
+        /* Focus Mode Overrides */
+        body.focus-mode { background-color: #222 !important; color: #f0f0f0 !important; }
+        body.focus-mode .hide-in-focus { display: none !important; }
+        body.focus-mode .current-task { border-right: none; text-align: center; width: 100%; }
+        body.focus-mode .box, body.focus-mode .task-container { background: #2d2d2d; border-color: #f0f0f0; }
+        .focus-btn-active { background: #38a169; color: white; }
+
+        /* Task action row */
+        .task-item-actions { display: flex; gap: 4px; }
+    </style>
+</head>
+<body onload="initApp()">
+
+    <!-- --- UI COMPONENTS & LAYOUT --- -->
+
+    <!-- Header: Score & Meta -->
+    <div class="box row-flex">
+        <div id="datetime-display"><strong>Loading...</strong></div>
+        <div class="row-flex">
+            <strong id="score-display">Score: 0</strong>
+            <button class="mini-btn" onclick="openModal('settings-modal')">Settings</button>
+        </div>
+    </div>
+
+    <!-- Motivation Banner -->
+    <div class="motivation-banner" id="motivation-display">
+        "Focus on what matters most today."
+    </div>
+
+    <!-- Energy Level Selectors: Affects task filtering logic -->
+    <div class="row-flex hide-in-focus">
+        <button class="energy-btn" id="btn-burnout" onclick="setEnergyMode('burnout')">Burn Out</button>
+        <button class="energy-btn active" id="btn-normal" onclick="setEnergyMode('normal')">Normal</button>
+        <button class="energy-btn" id="btn-hyperfocus" onclick="setEnergyMode('hyperfocus')">Hyper Focus</button>
+    </div>
+
+    <div class="center-btn-wrapper">
+        <button id="focus-toggle-btn" class="action-btn" onclick="toggleFocusMode()">Enter Focus Mode</button>
+    </div>
+
+    <!-- Primary Task View: SPA dynamic content area -->
+    <div class="task-container" id="main-task-container">
+        <div class="current-task" id="current-task-box">
+            <h3>Current Task</h3>
+            <div id="current-task-container" style="min-height: 80px;">
+                <p>Loading tasks...</p>
+            </div>
+        </div>
+        <div class="self-care hide-in-focus" id="self-care-box"></div>
+    </div>
+
+    <!-- Upcoming Queue (One Unified Drop Zone) -->
+    <div class="box hide-in-focus" id="upcoming-box">
+        <h3 style="margin-top: 0; margin-bottom: 8px;">Upcoming Queue</h3>
+        <ul class="upcoming-list" id="upcoming-queue" style="min-height: 120px; border: 2px dashed var(--border-color); padding: 12px; background: var(--box-bg); margin: 0; list-style: none;"></ul>
+    </div>
+
+    <!-- Main Action Buttons -->
+    <div class="center-btn-wrapper hide-in-focus">
+        <div class="row-flex" style="justify-content: center">
+            <button class="action-btn" onclick="openTaskModal()">+ Add / Change</button>
+            <button class="action-btn" style="background: #f88;" onclick="resetWeeklyScore()">Reset Score</button>
+        </div>
+    </div>
+
+    <!-- Pomodoro Timer: Background-stable via timestamp tracking -->
+    <!-- Touch Interface: Single-tap toggles Start/Pause; Double-tap resets timer to 25:00 -->
+    <div class="pomodoro-container" id="pomodoro" onclick="handleTimerClick()">
+        <div class="status-label" id="status">Pomodoro: Click to Start</div>
+        <div class="timer-display" id="display">25:00</div>
+    </div>
+
+    <!-- Alarm Status: Interacts with JS-to-Native Bridge -->
+    <div class="box row-flex hide-in-focus">
+        <div id="alarm-display">Next Alarm: <em>[Time]</em></div>
+        <button class="action-btn" onclick="openModal('alarm-modal')">Add Alarm</button>
+    </div>
+
+    <!-- --- MODALS --- -->
+
+    <!-- MODAL: TASK INPUT -->
+    <div id="task-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('task-modal')">&times;</span>
+            <h2 id="task-modal-title">Add New Task</h2>
+            <form id="task-form">
+                <div class="field">
+                    <label for="task-name">Task Name</label>
+                    <input type="text" id="task-name" required>
+                </div>
+                <div class="field">
+                    <label for="task-place">Place (Optional)</label>
+                    <input type="text" id="task-place">
+                </div>
+                <div class="row-flex">
+                    <div class="field" style="flex:1">
+                        <label for="task-date">Date</label>
+                        <input type="date" id="task-date" required>
+                    </div>
+                    <div class="field" style="flex:1">
+                        <label for="task-time">Time</label>
+                        <input type="time" id="task-time" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="task-importance">Importance</label>
+                    <div class="slider-row">
+                        <input type="range" id="task-importance" min="1" max="10" value="5" oninput="updateSliderBadge('imp-val', this.value)">
+                        <span class="val-badge" id="imp-val">5</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="task-urgency">Urgency</label>
+                    <div class="slider-row">
+                        <input type="range" id="task-urgency" min="1" max="10" value="5" oninput="updateSliderBadge('urg-val', this.value)">
+                        <span class="val-badge" id="urg-val">5</span>
+                    </div>
+                </div>
+                <button type="submit" class="action-btn" style="width:100%">Save Task</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ALARM INPUT -->
+    <div id="alarm-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('alarm-modal')">&times;</span>
+            <h2>Set Single Alarm</h2>
+            <form id="alarm-form">
+                <div class="field">
+                    <label for="alarm-label">Label</label>
+                    <input type="text" id="alarm-label" placeholder="Wake up!">
+                </div>
+                <div class="field">
+                    <label for="alarm-time">Time</label>
+                    <input type="time" id="alarm-time" required>
+                </div>
+                <div class="row-flex" style="margin-top:20px">
+                    <button type="submit" class="action-btn">Set Alarm</button>
+                    <button type="button" class="action-btn" onclick="clearActiveAlarm()">Clear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SETTINGS -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('settings-modal')">&times;</span>
+            <h2>Settings</h2>
+            <div class="field">
+                <label for="settings-motivation">Motivational Messages (One per line)</label>
+                <textarea id="settings-motivation" rows="4"></textarea>
+            </div>
+            <div class="field">
+                <label for="settings-theme">Color Scheme</label>
+                <select id="settings-theme">
+                    <option value="standard">Standard (Purple)</option>
+                    <option value="ocean">Ocean (Blue/Teal)</option>
+                    <option value="forest">Forest (Green)</option>
+                    <option value="lava">Lava (Red)</option>
+                    <option value="dark">Midnight (Dark Mode)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="settings-time-format">Time Format</label>
+                <select id="settings-time-format">
+                    <option value="12h">12-Hour (AM/PM)</option>
+                    <option value="24h">24-Hour</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>
+                    <input type="checkbox" id="settings-auto-reset"> Automated Weekly Score Reset
+                </label>
+            </div>
+            <hr>
+            <button class="action-btn" style="width:100%; margin-bottom:10px" onclick="exportData()">Export Data</button>
+            <button class="action-btn" style="width:100%; margin-bottom:10px" onclick="saveSettings()">Save Settings</button>
+            <div class="row-flex">
+                <button class="mini-btn" style="color:red" onclick="resetWeeklyScore()">Manual Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- --- APPLICATION LOGIC --- -->
+    <script src="Sortable.min.js"></script>
+    <script src="shared_store.js"></script>
+    <script>
+    // --- UTILITIES ---
+    /**
+     * Sanitizes strings for safe insertion into the DOM to prevent XSS.
+     */
+    function sanitizeHTML(str) {
+        if (!str) return "";
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    /**
+     * Generates a numeric hash for a task ID to be used as a native alarm request code.
+     */
+    function getTaskAlarmId(taskId) {
+        let hash = 0;
+        for (let i = 0; i < taskId.length; i++) {
+            hash = (hash << 5) - hash + taskId.charCodeAt(i);
+            hash |= 0;
+        }
+        // Offset and map hash to range 1..8000 to avoid reserved system IDs (1001, 8888, 9999)
+        const mappedId = (Math.abs(hash) % 8000) + 1;
+        return mappedId === 1001 ? 1002 : mappedId;
+    }
+
+    function getLocalDateString(d) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // --- EVENT DELEGATION ---
+    /**
+     * Centralized event listener for task-related actions (complete, edit, delete, postpone).
+     * Prevents XSS via inline event handlers and improves performance.
+     */
+    document.addEventListener('change', (e) => {
+        if (e.target.matches('.task-action-check')) {
+            completeTask(e.target.dataset.id);
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.task-action-btn');
+        if (btn) {
+            const id = btn.dataset.id;
+            const action = btn.dataset.action;
+            if (action === 'edit') openTaskModal(id);
+            if (action === 'delete') deleteTask(id);
+            if (action === 'postpone') postponeTask(id);
+        }
+    });
+
+        function exportData() {
+            if (window.AndroidAlarm && typeof window.AndroidAlarm.triggerExport === 'function') {
+                window.AndroidAlarm.triggerExport();
+            } else {
+                const a = document.createElement('a');
+                a.href = "data:text/xml,trigger-export";
+                a.download = "export.xml";
+                a.click();
+            }
+        }
+
+    // --- POPUP MANAGEMENT ---
+        let currentEditId = null;
+
+        window.hyperfocusChoice = null;
+
+        /**
+         * Opens a modal overlay by ID.
+         * @param {string} id - The DOM ID of the modal.
+         */
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+            if (id === 'settings-modal') loadSettingsIntoForm();
+        }
+
+        /**
+         * Closes a modal overlay by ID.
+         * @param {string} id - The DOM ID of the modal.
+         */
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+            currentEditId = null;
+        }
+
+        /**
+         * Prepares and opens the Task Input modal for adding or editing.
+         * @param {string|null} taskId - The ID of the task to edit, or null for a new task.
+         */
+        function openTaskModal(taskId = null) {
+            const title = document.getElementById('task-modal-title');
+            const form = document.getElementById('task-form');
+            form.reset();
+
+            if (taskId) {
+                currentEditId = taskId;
+                title.textContent = "Edit Task";
+                const task = TaskStore.getTasks().find(t => t.id === taskId);
+                if (task) {
+                    document.getElementById('task-name').value = task.name;
+                    document.getElementById('task-place').value = task.place;
+                    document.getElementById('task-date').value = task.date;
+                    document.getElementById('task-time').value = task.time;
+                    document.getElementById('task-importance').value = task.importance;
+                    document.getElementById('task-urgency').value = task.urgency;
+                    updateSliderBadge('imp-val', task.importance);
+                    updateSliderBadge('urg-val', task.urgency);
+                }
+            } else {
+                currentEditId = null;
+                title.textContent = "Add New Task";
+                const today = getLocalDateString(new Date());
+                document.getElementById('task-date').value = today;
+                updateSliderBadge('imp-val', 5);
+                updateSliderBadge('urg-val', 5);
+            }
+            openModal('task-modal');
+        }
+
+        /**
+         * Updates the visual badge for range sliders.
+         */
+        function updateSliderBadge(id, val) {
+            document.getElementById(id).textContent = val;
+        }
+
+        // --- DASHBOARD REFRESH & FILTERS ---
+        let isFocusMode = false;
+        let currentEnergyMode = 'normal';
+
+        /**
+         * Changes the global Energy Mode, triggering a UI refresh and filter application.
+         * @param {string} mode - 'burnout', 'normal', or 'hyperfocus'.
+         */
+        function setEnergyMode(mode) {
+            currentEnergyMode = mode;
+            window.hyperfocusChoice = null; // Reset flag on mode switch
+            TaskStore.setMode(mode);
+            document.querySelectorAll('.energy-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${mode}`).classList.add('active');
+            refreshTaskView();
+        }
+
+        /**
+         * Toggles the minimalist 'Focus Mode' UI state.
+         */
+        function toggleFocusMode() {
+            isFocusMode = !isFocusMode;
+            TaskStore.setFocusMode(isFocusMode);
+            updateFocusButtonUI();
+        }
+
+        /**
+         * Updates the text and styling of the Focus Mode toggle button.
+         */
+        function updateFocusButtonUI() {
+            const btn = document.getElementById('focus-toggle-btn');
+            btn.textContent = isFocusMode ? "Exit Focus Mode" : "Enter Focus Mode";
+            btn.classList.toggle('focus-btn-active', isFocusMode);
+        }
+
+        let currentTimeFormat = '12h';
+        let currentMotivationIndex = -1;
+        let lastMotivationTimestamp = 0; // Tracks the exact time the message was last changed
+
+        function updateMotivationUI(state) {
+            if (!state) state = TaskStore.getState();
+            if (state.customMotivations && state.customMotivations.length > 0) {
+                const currentSeconds = new Date().getSeconds();
+                // --- MOTIVATIONAL MESSAGE ROTATION LOGIC ---
+                // Rotate the message under the following conditions:
+                // 1. App just started or Settings saved (currentMotivationIndex is -1)
+                // 2. The system clock seconds cross the :01 or :31 threshold
+                // 3. The current index is out of bounds
+                const currentWindow = (currentSeconds >= 1 && currentSeconds < 31) ? 1 : 31;
+
+                if (currentMotivationIndex === -1 || currentMotivationIndex >= state.customMotivations.length || lastMotivationTimestamp !== currentWindow) {
+                    if (state.customMotivations.length > 1 && currentMotivationIndex >= 0 && currentMotivationIndex < state.customMotivations.length) {
+                        let newIndex;
+                        do {
+                            newIndex = Math.floor(Math.random() * state.customMotivations.length);
+                        } while (newIndex === currentMotivationIndex);
+                        currentMotivationIndex = newIndex;
+                    } else {
+                        currentMotivationIndex = Math.floor(Math.random() * state.customMotivations.length);
+                    }
+                    lastMotivationTimestamp = currentWindow;
+                }
+
+                // Using .innerText safely renders the string without executing HTML/JS injections
+                document.getElementById('motivation-display').innerText = `"${state.customMotivations[currentMotivationIndex]}"`;
+            } else {
+                document.getElementById('motivation-display').innerText = `"Focus on what matters most today."`;
+            }
+        }
+
+        /**
+         * Core UI Refresh function.
+         * Implements security hardening (XSS prevention) and energy filtering.
+         */
+        function refreshTaskView() {
+            const state = TaskStore.getState();
+            const activeTasks = state.tasks;
+            currentTimeFormat = state.timeFormat || '12h';
+
+            // Apply Color Scheme
+            document.body.className = state.colorScheme ? `theme-${state.colorScheme}` : '';
+            if (isFocusMode) document.body.classList.add('focus-mode');
+
+            // Update Score & Motivation
+            document.getElementById('score-display').innerText = `Score: ${state.currentScore}`;
+            updateMotivationUI(state);
+
+            // Update Alarm Display
+            const alarmDisplay = document.getElementById('alarm-display');
+            alarmDisplay.innerHTML = `Next Alarm: <strong>${sanitizeHTML(state.nextAlarm)}</strong>`;
+
+            const currentBox = document.getElementById('current-task-container');
+            const selfCareBox = document.getElementById('self-care-box');
+            const upcomingQueue = document.getElementById('upcoming-queue');
+
+            // Shared self-care interactive tasks list
+            const selfCareTasks = ["Water", "Food", "Bathroom", "Hygiene", "Plants and animals"];
+            const selfCareHTML = `
+                <strong style="font-size: 1rem; display: block; margin-bottom: 8px;">Self Care</strong>
+                <ul style="padding-left:0; list-style:none; margin:0;">
+                    ${selfCareTasks.map(task => `
+                        <li style="margin-bottom:6px; display:flex; align-items:center; gap:6px;">
+                            <input type="checkbox" style="width:18px; height:18px; flex-shrink:0; cursor:pointer;" onchange="completeSelfCare(this, '${task}')">
+                            <span style="font-size: 0.85rem; font-weight: 600; word-break: break-word;">${task}</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+
+            if (selfCareBox) {
+                selfCareBox.innerHTML = selfCareHTML;
+            }
+
+            if (currentEnergyMode === 'burnout') {
+                currentBox.innerHTML = `
+                    <h3 style="color: #c62828;">Burnout Mode Active</h3>
+                    <p style="font-weight: bold;">Energy restricted. Focus strictly on survival and self-care tasks:</p>
+                    <div style="border: 2px dashed #333; padding: 12px; background: #fffdf0; color: #333;">
+                        ${selfCareHTML}
+                    </div>
+                `;
+                document.getElementById('upcoming-box').style.display = 'none';
+                if (selfCareBox) selfCareBox.style.display = 'none';
+                return;
+            } else {
+                document.getElementById('upcoming-box').style.display = 'block';
+                if (selfCareBox) selfCareBox.style.display = 'block';
+            }
+
+            if (!activeTasks.length) {
+                currentBox.innerHTML = `<p>No active tasks.</p>`;
+                if (upcomingQueue) upcomingQueue.innerHTML = `<li class="no-tasks-item" style="list-style:none; padding:15px; text-align:center; color:#777;">No active tasks.</li>`;
+                return;
+            }
+
+            // Rank all active tasks by priority score formula (10*Imp + 15*Urg)
+            const sorted = [...activeTasks].sort((a,b) => {
+                if (a.pinned && !b.pinned) return -1;
+                if (!a.pinned && b.pinned) return 1;
+                const scoreA = (10 * Number(a.importance)) + (15 * Number(a.urgency));
+                const scoreB = (10 * Number(b.importance)) + (15 * Number(b.urgency));
+                return scoreB - scoreA;
+            });
+
+            const current = sorted[0];
+            let upcoming = sorted.slice(1);
+
+            const todayObj = new Date();
+            const todayStr = getLocalDateString(todayObj);
+            const tomorrowObj = new Date();
+            tomorrowObj.setDate(tomorrowObj.getDate() + 1);
+            const tomorrowStr = getLocalDateString(tomorrowObj);
+
+            // Strict Date & Energy Filtering for Normal and Hyperfocus
+            if (currentEnergyMode === 'hyperfocus') {
+                // Only urgent/important tasks (>= 7)
+                upcoming = upcoming.filter(t => Number(t.importance) >= 7 || Number(t.urgency) >= 7);
+                const hasTomorrowTasks = upcoming.some(t => t.date === tomorrowStr);
+
+                if (hasTomorrowTasks && window.hyperfocusChoice === null) {
+                    window.hyperfocusChoice = confirm("Reveal highly important tasks for tomorrow?") ? 'show' : 'hide';
+                }
+
+                // Only allow today (and optionally tomorrow) - exclude all dates beyond tomorrow
+                if (window.hyperfocusChoice === 'show') {
+                    upcoming = upcoming.filter(t => t.date <= tomorrowStr);
+                } else {
+                    upcoming = upcoming.filter(t => t.date <= todayStr);
+                }
+            } else if (currentEnergyMode === 'normal') {
+                // Normal mode: only show Today and Tomorrow tasks
+                upcoming = upcoming.filter(t => t.date <= tomorrowStr);
+            }
+
+            // Render Current Active Task (with task-item class for drag & drop swapping)
+            const pts = calculatePoints(current);
+            const timeStr = formatTimeDisplay(current.time);
+            currentBox.innerHTML = `
+                <div class="task-item" style="display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; box-sizing: border-box;" data-id="${current.id}">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-grow: 1; min-width: 0;">
+                        <input type="checkbox" style="width:18px; height:18px; flex-shrink: 0; cursor: pointer;" class="task-action-check" data-id="${current.id}">
+                        <div style="min-width: 0; word-break: break-word;">
+                            <strong style="font-size: 1rem; display: block; margin-bottom: 2px;">${sanitizeHTML(current.name)} <span style="font-size: 0.8rem; font-weight: normal; color: var(--accent-color);">(+${pts} pts)</span></strong>
+                            <small style="color:var(--text-color); opacity: 0.8; font-weight:600; font-size: 0.8rem;">Date: ${sanitizeHTML(current.date)} @ ${sanitizeHTML(timeStr)}</small>
+                        </div>
+                    </div>
+                    <div class="task-item-actions">
+                        <button class="mini-btn task-action-btn" data-action="edit" data-id="${current.id}">Edit</button>
+                        <button class="mini-btn task-action-btn" data-action="postpone" data-id="${current.id}">+1 Day</button>
+                        <button class="mini-btn task-action-btn" data-action="delete" data-id="${current.id}" style="color:#c62828;">Delete</button>
+                    </div>
+                </div>
+            `;
+
+            // Auto-sort all upcoming tasks chronologically by event date and time
+            upcoming.sort((a, b) => {
+                const dateA = a.date || "9999-12-31";
+                const dateB = b.date || "9999-12-31";
+                const timeA = a.time || "00:00";
+                const timeB = b.time || "00:00";
+
+                const dateTimeA = `${dateA}T${timeA}`;
+                const dateTimeB = `${dateB}T${timeB}`;
+
+                if (dateTimeA !== dateTimeB) {
+                    return dateTimeA.localeCompare(dateTimeB);
+                }
+                const scoreA = (10 * Number(a.importance)) + (15 * Number(a.urgency));
+                const scoreB = (10 * Number(b.importance)) + (15 * Number(b.urgency));
+                return scoreB - scoreA;
+            });
+
+            // Render into single unified Upcoming Queue container with category headers listed as needed
+            if (upcomingQueue) {
+                if (upcoming.length === 0) {
+                    upcomingQueue.innerHTML = `<li class="no-tasks-item" style="list-style:none; padding:15px; text-align:center; color:#777;">No upcoming tasks in queue.</li>`;
+                } else {
+                    let html = '';
+                    let lastCategory = null;
+
+                    upcoming.forEach(t => {
+                        let category = 'upcoming';
+                        if (t.date <= todayStr) {
+                            category = 'today';
+                        } else if (t.date === tomorrowStr) {
+                            category = 'tomorrow';
+                        }
+
+                        if (category !== lastCategory) {
+                            lastCategory = category;
+                            let catLabel = "Today";
+                            if (category === 'tomorrow') catLabel = "Tomorrow";
+                            if (category === 'upcoming') catLabel = "Upcoming";
+
+                            html += `
+                                <li class="queue-category-header" style="list-style:none; margin: 8px 0 4px 0; padding-bottom: 2px; border-bottom: 2px solid var(--border-color); font-weight: bold; text-transform: uppercase; color: var(--text-color); font-size: 0.8rem; letter-spacing: 0.5px;">
+                                    ${catLabel}
+                                </li>
+                            `;
+                        }
+
+                        html += renderTaskListItem(t);
+                    });
+
+                    upcomingQueue.innerHTML = html;
+                }
+            }
+
+            // Re-initialize SortableJS
+            initSortable();
+        }
+
+        /**
+         * Helper to render upcoming items list item markup for SortableJS
+         */
+        function renderTaskListItem(t) {
+            const upTime = formatTimeDisplay(t.time);
+            const dateDisplay = t.date ? t.date : 'No Date';
+            const placeDisplay = t.place ? ` (${sanitizeHTML(t.place)})` : '';
+            return `
+                <li class="task-item" data-id="${t.id}" style="padding: 8px 10px; margin-bottom: 8px; border: 2px solid var(--border-color); background: var(--box-bg); display: flex; align-items: center; justify-content: space-between; gap: 6px; list-style: none; box-sizing: border-box;">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-grow: 1; min-width: 0;">
+                        <input type="checkbox" class="task-action-check" data-id="${t.id}" style="width:18px; height:18px; flex-shrink: 0; cursor: pointer;">
+                        <div style="min-width: 0; word-break: break-word;">
+                            <strong style="font-size:1rem; display: block; margin-bottom: 2px;">${sanitizeHTML(t.name)}${placeDisplay}</strong>
+                            <small style="color:var(--text-color); opacity: 0.8; font-weight:600; font-size: 0.8rem;">Date: ${sanitizeHTML(dateDisplay)} @ ${sanitizeHTML(upTime)}</small>
+                        </div>
+                    </div>
+                    <div class="task-item-actions">
+                        <button class="mini-btn task-action-btn" data-action="edit" data-id="${t.id}">Edit</button>
+                        <button class="mini-btn task-action-btn" data-action="postpone" data-id="${t.id}">+1 Day</button>
+                        <button class="mini-btn task-action-btn" data-action="delete" data-id="${t.id}" style="color:#c62828;">Delete</button>
+                    </div>
+                </li>
+            `;
+        }
+
+        /**
+         * SortableJS Integration: Connects Active Task and Unified Upcoming Queue drop zones
+         * Note: Manual reordering within the upcoming queue is disabled (sort: false); auto-sorting is enforced.
+         */
+        let sortableInstances = [];
+        function initSortable() {
+            sortableInstances.forEach(i => i.destroy());
+            sortableInstances = [];
+
+            const sharedGroup = {
+                name: 'taskManager',
+                pull: true,
+                put: true
+            };
+
+            const currentEl = document.getElementById('current-task-container');
+            if (currentEl) {
+                const sCurrent = Sortable.create(currentEl, {
+                    group: sharedGroup,
+                    animation: 150,
+                    ghostClass: 'drag-over',
+                    draggable: '.task-item',
+                    delay: 150,
+                    delayOnTouchOnly: true,
+                    touchStartThreshold: 5,
+                    onAdd: function (evt) {
+                        const taskId = evt.item.dataset.id;
+                        handleTaskQueueMove(taskId, 'current-task-container', evt);
+                    }
+                });
+                sortableInstances.push(sCurrent);
+            }
+
+            const upcomingEl = document.getElementById('upcoming-queue');
+            if (upcomingEl) {
+                const sUpcoming = Sortable.create(upcomingEl, {
+                    group: sharedGroup,
+                    sort: false, // Disables manual item reordering/swapping within the upcoming list!
+                    animation: 150,
+                    ghostClass: 'drag-over',
+                    draggable: '.task-item',
+                    delay: 150,
+                    delayOnTouchOnly: true,
+                    touchStartThreshold: 5,
+                    onAdd: function (evt) {
+                        const taskId = evt.item.dataset.id;
+                        handleTaskQueueMove(taskId, 'upcoming-queue', evt);
+                    }
+                });
+                sortableInstances.push(sUpcoming);
+            }
+        }
+
+        /**
+         * Handles drag-and-drop queue transfers between Current Task and Upcoming Queue.
+         * Updates task pin status and score attributes to ensure active hierarchy consistency.
+         * @param {string} taskId - The ID of the task moved.
+         * @param {string} targetQueueId - The DOM ID of the destination container.
+         * @param {Object} evt - The SortableJS event details.
+         */
+        function handleTaskQueueMove(taskId, targetQueueId, evt) {
+            const state = TaskStore.getState();
+            const tasks = [...state.tasks];
+            const taskIdx = tasks.findIndex(t => t.id === taskId);
+
+            if (taskIdx === -1) return;
+
+            if (targetQueueId === 'current-task-container') {
+                // User dragged a specific task into Current Task -> make it active top task
+                tasks.forEach(t => t.pinned = false);
+                tasks[taskIdx].pinned = true;
+            } else if (targetQueueId === 'upcoming-queue') {
+                tasks[taskIdx].pinned = false;
+                // User dragged Current Task OUT into Upcoming Queue -> demote it so next most urgent/important task takes over
+                const otherTasks = tasks.filter(t => t.id !== taskId);
+                if (otherTasks.length > 0) {
+                    const topOther = otherTasks.reduce((max, t) => {
+                        const score = (10 * Number(t.importance)) + (15 * Number(t.urgency));
+                        return score > max.score ? { score, task: t } : max;
+                    }, { score: -1, task: null });
+
+                    if (topOther.task) {
+                        const targetImp = Math.max(1, Number(topOther.task.importance) - 1);
+                        const targetUrg = Math.max(1, Number(topOther.task.urgency) - 1);
+                        tasks[taskIdx].importance = String(targetImp);
+                        tasks[taskIdx].urgency = String(targetUrg);
+                    }
+                }
+            }
+
+            tasks[taskIdx].score = (10 * Number(tasks[taskIdx].importance)) + (15 * Number(tasks[taskIdx].urgency));
+            TaskStore.setState({ tasks: tasks });
+        }
+
+        function completeSelfCare(chk, name) {
+            if (chk.checked) {
+                const state = TaskStore.getState();
+                const bonusPts = 10;
+                TaskStore.setState({ currentScore: state.currentScore + bonusPts });
+                alert(`Great job taking care of yourself! +${bonusPts} points for: ${name}`);
+                setTimeout(() => { chk.checked = false; }, 600);
+            }
+        }
+
+        /**
+         * Utility: Formats HH:mm string based on user setting (12h/24h)
+         */
+        function formatTimeDisplay(timeStr) {
+            if (!timeStr) return "";
+            if (currentTimeFormat === '24h') return timeStr;
+
+            let [h, m] = timeStr.split(':');
+            h = parseInt(h);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${h}:${m} ${ampm}`;
+        }
+
+        // --- TASK ACTIONS ---
+        function completeTask(id) {
+            const state = TaskStore.getState();
+            const task = state.tasks.find(t => t.id === id);
+            if (task) {
+                const pts = calculatePoints(task);
+                TaskStore.setState({ currentScore: state.currentScore + pts });
+                TaskStore.deleteTask(id);
+                if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(getTaskAlarmId(id));
+            }
+        }
+
+        function deleteTask(id) {
+            if (confirm("Delete task without points?")) {
+                TaskStore.deleteTask(id);
+                if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(getTaskAlarmId(id));
+            }
+        }
+
+        function postponeTask(id) {
+            TaskStore.postponeTask(id);
+            // Re-schedule alarm if it exists
+            const state = TaskStore.getState();
+            const task = state.tasks.find(t => t.id === id);
+            if (task && window.AndroidAlarm && task.date && task.time) {
+                const [y, m, d] = task.date.split('-').map(Number);
+                const [hh, mm] = task.time.split(':').map(Number);
+                const target = new Date(y, m - 1, d, hh, mm, 0, 0);
+                const ts = target.getTime();
+                if (ts > Date.now()) {
+                    window.AndroidAlarm.setAlarm(task.name, ts, getTaskAlarmId(task.id));
+                }
+            }
+        }
+
+        /**
+         * Calculates task points based on Importance and Urgency.
+         */
+        function calculatePoints(task) {
+            const imp = Number(task.importance);
+            const urg = Number(task.urgency);
+            let base = (10 * imp) + (15 * urg);
+
+            if (!task.date) return Math.max(0, Math.round(base));
+
+            const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
+            const validTime = timePattern.test(task.time) ? task.time : '00:00';
+
+            const [y, m, d] = task.date.split('-').map(Number);
+            const dueMidnight = new Date(y, m - 1, d, 0, 0, 0, 0);
+            if (isNaN(dueMidnight.getTime())) return Math.max(0, Math.round(base));
+
+            const now = new Date();
+            const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+            const diffDays = Math.floor((nowMidnight - dueMidnight) / (1000 * 60 * 60 * 24));
+
+            if (diffDays > 0) base *= Math.pow(0.9, diffDays); // -10% per day overdue
+
+            return Math.max(0, Math.round(base));
+        }
+
+        // --- TIMER STABILITY & TOUCH GESTURES (Background Compatible) ---
+        let timerInterval = null;
+        let targetEndTime = null;
+        let remainingTime = null;
+        let timerClickTimeout = null;
+
+        /**
+         * Touch Gesture Dispatcher for the Pomodoro Timer:
+         * - Single Tap: Starts or Pauses (stops) the countdown.
+         * - Double Tap: Resets the timer back to 25:00.
+         */
+        function handleTimerClick() {
+            if (timerClickTimeout) {
+                // DOUBLE TAP DETECTED: Cancel single-tap timeout and reset timer to 25:00
+                clearTimeout(timerClickTimeout);
+                timerClickTimeout = null;
+                resetTimer();
+            } else {
+                // SINGLE TAP: Wait 250ms to verify if a second tap occurs before toggling start/pause
+                timerClickTimeout = setTimeout(() => {
+                    timerClickTimeout = null;
+                    toggleTimer(); // Execute Start/Pause toggle
+                }, 250);
+            }
+        }
+
+        /**
+         * Resets the Pomodoro timer back to its initial 25:00 state.
+         * Clears intervals, resets display labels, and cancels native background alarms.
+         */
+        function resetTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            targetEndTime = null;
+            remainingTime = null;
+            document.getElementById('status').textContent = "Pomodoro: Click to Start";
+            document.getElementById('display').textContent = "25:00";
+            document.getElementById('pomodoro').style.borderColor = "var(--timer-border)";
+            if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(8888);
+        }
+
+        /**
+         * Toggles the Pomodoro timer between Running (Focusing...) and Paused (Timer Paused).
+         */
+        function toggleTimer() {
+            const status = document.getElementById('status');
+            const container = document.getElementById('pomodoro');
+
+            if (timerInterval) {
+                remainingTime = Math.max(0, targetEndTime - Date.now());
+                clearInterval(timerInterval);
+                timerInterval = null;
+                targetEndTime = null;
+                status.textContent = "Timer Paused";
+                container.style.borderColor = "#ecc94b";
+                if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(8888);
+            } else {
+                if (remainingTime !== null) {
+                    targetEndTime = Date.now() + remainingTime;
+                    remainingTime = null;
+                } else {
+                    targetEndTime = Date.now() + (25 * 60 * 1000);
+                }
+                status.textContent = "Focusing...";
+                container.style.borderColor = "#ff6b6b";
+                timerInterval = setInterval(updateTimerUI, 1000);
+                updateTimerUI();
+                if (window.AndroidAlarm) window.AndroidAlarm.setAlarm("Pomodoro Finished", targetEndTime, 8888);
+            }
+        }
+
+        /**
+         * Updates the timer display based on the difference between now and targetEndTime.
+         */
+        function updateTimerUI() {
+            if (!targetEndTime) return;
+            const now = Date.now();
+            const remaining = Math.max(0, targetEndTime - now);
+            const mins = Math.floor(remaining / 60000);
+            const secs = Math.floor((remaining % 60000) / 1000);
+            document.getElementById('display').textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            if (remaining <= 0) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                alert("Break time!");
+                document.getElementById('status').textContent = "Done!";
+                if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(8888);
+            }
+        }
+
+        // --- FORM HANDLERS ---
+        document.getElementById('task-form').onsubmit = (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('task-name').value,
+                place: document.getElementById('task-place').value,
+                date: document.getElementById('task-date').value,
+                time: document.getElementById('task-time').value,
+                importance: document.getElementById('task-importance').value,
+                urgency: document.getElementById('task-urgency').value
+            };
+
+            let savedTask;
+            if (currentEditId) {
+                if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(getTaskAlarmId(currentEditId));
+                const state = TaskStore.getState();
+                const idx = state.tasks.findIndex(t => t.id === currentEditId);
+                if (idx > -1) {
+                    const impNum = Number(data.importance);
+                    const urgNum = Number(data.urgency);
+                    state.tasks[idx] = {
+                        ...state.tasks[idx],
+                        ...data,
+                        score: (10 * impNum) + (15 * urgNum)
+                    };
+                    TaskStore.setState({ tasks: state.tasks });
+                    savedTask = state.tasks[idx];
+                } else {
+                    savedTask = TaskStore.addTask(data);
+                }
+            } else {
+                savedTask = TaskStore.addTask(data);
+            }
+
+            // Sync with Native Alarm Bridge
+            if (window.AndroidAlarm && savedTask.date && savedTask.time) {
+                const [y, m, d] = savedTask.date.split('-').map(Number);
+                const [hh, mm] = savedTask.time.split(':').map(Number);
+                const target = new Date(y, m - 1, d, hh, mm, 0, 0);
+                const ts = target.getTime();
+                if (ts > Date.now()) {
+                    window.AndroidAlarm.setAlarm(savedTask.name, ts, getTaskAlarmId(savedTask.id));
+                }
+            }
+            closeModal('task-modal');
+            refreshTaskView();
+        };
+
+        /**
+         * Handles alarm form submission, interacting with the **JS-to-Native Bridge**.
+         */
+        document.getElementById('alarm-form').onsubmit = (e) => {
+            e.preventDefault();
+            const label = document.getElementById('alarm-label').value || "Alarm";
+            const timeVal = document.getElementById('alarm-time').value;
+            const [h, m] = timeVal.split(':').map(Number);
+
+            const now = new Date();
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+            if (target.getTime() <= now.getTime()) {
+                target.setDate(target.getDate() + 1);
+            }
+
+            const ts = target.getTime();
+            const display = `${label} (${target.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})})`;
+
+            TaskStore.setNextAlarm(display, ts);
+            if (window.AndroidAlarm) window.AndroidAlarm.setAlarm(label, ts, 9999);
+            closeModal('alarm-modal');
+        };
+
+        /**
+         * Clears the current alarm both in the local store and via the native bridge.
+         */
+        function clearActiveAlarm() {
+            TaskStore.clearAlarm();
+            if (window.AndroidAlarm) window.AndroidAlarm.cancelAlarm(9999);
+            closeModal('alarm-modal');
+        }
+
+        // --- SETTINGS ---
+        /**
+         * Populates the settings modal form with current state parameters from storage.
+         */
+        function loadSettingsIntoForm() {
+            const state = TaskStore.getState();
+            document.getElementById('settings-motivation').value = (state.customMotivations || []).join('\n');
+            document.getElementById('settings-auto-reset').checked = state.automatedResetEnabled;
+            document.getElementById('settings-theme').value = state.colorScheme || "standard";
+            document.getElementById('settings-time-format').value = state.timeFormat || "12h";
+        }
+
+        /**
+         * Persists user configurations from the settings modal form back to the central TaskStore.
+         */
+        function saveSettings() {
+            const motivationsInput = document.getElementById('settings-motivation').value;
+            const motivations = motivationsInput.split('\n').map(m => m.trim()).filter(m => m !== '');
+            TaskStore.setState({
+                customMotivations: motivations.length > 0 ? motivations : ["Focus on what matters most today."],
+                automatedResetEnabled: document.getElementById('settings-auto-reset').checked,
+                colorScheme: document.getElementById('settings-theme').value,
+                timeFormat: document.getElementById('settings-time-format').value
+            });
+            // Force reroll of motivation message on save
+            currentMotivationIndex = -1;
+            lastMotivationTimestamp = 0; // Reset timestamp to ensure immediate rotation
+            closeModal('settings-modal');
+        }
+
+        /**
+         * Prompts and triggers a manual weekly score reset while preserving existing tasks.
+         * Displays a confirmation alert message upon successful completion.
+         */
+        function resetWeeklyScore() {
+            if (confirm("Reset weekly score to 0? (Your tasks will be preserved)")) {
+                TaskStore.clearWeek();
+                alert("Weekly score has been successfully reset to 0. All your tasks have been preserved!");
+            }
+        }
+
+        // --- INIT ---
+        /**
+         * Global entry point for the SPA UI. Restores focus mode and sets up intervals.
+         */
+        function initApp() {
+            const state = TaskStore.getState();
+            isFocusMode = state.focusMode || false;
+            currentEnergyMode = state.mode || 'normal';
+            updateFocusButtonUI();
+
+            document.querySelectorAll('.energy-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`btn-${currentEnergyMode}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            updateDateTime();
+            setInterval(updateDateTime, 1000);
+            window.addEventListener('adhd-task-store-change', refreshTaskView);
+            refreshTaskView();
+        }
+
+        /**
+         * Updates clock display every second, clears expired alarms, and rotates motivational messages.
+         */
+        function updateDateTime() {
+            const now = new Date();
+            const timeOptions = currentTimeFormat === '24h'
+                ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }
+                : { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+
+            const state = TaskStore.getState();
+            if (state.nextAlarmTimestamp > 0 && Date.now() > state.nextAlarmTimestamp) {
+                TaskStore.clearAlarm();
+            }
+
+            updateMotivationUI(state);
+
+            document.getElementById('datetime-display').innerHTML =
+                `<strong>${now.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})} | ${now.toLocaleTimeString(undefined, timeOptions)}</strong>`;
+        }
+    </script>
+</body>
+</html>
