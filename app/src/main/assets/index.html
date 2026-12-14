@@ -661,7 +661,7 @@
             }
 
             // Rank all active tasks by priority score formula (10*Imp + 15*Urg)
-            const sorted = [...activeTasks].sort((a,b) => {
+            let sorted = [...activeTasks].sort((a,b) => {
                 if (a.pinned && !b.pinned) return -1;
                 if (!a.pinned && b.pinned) return 1;
                 const scoreA = (10 * Number(a.importance)) + (15 * Number(a.urgency));
@@ -669,20 +669,17 @@
                 return scoreB - scoreA;
             });
 
-            const current = sorted[0];
-            let upcoming = sorted.slice(1);
-
             const todayObj = new Date();
             const todayStr = getLocalDateString(todayObj);
             const tomorrowObj = new Date();
             tomorrowObj.setDate(tomorrowObj.getDate() + 1);
             const tomorrowStr = getLocalDateString(tomorrowObj);
 
-            // Strict Date & Energy Filtering for Normal and Hyperfocus
+            // Strict Date & Energy Filtering for Normal and Hyperfocus (Applied BEFORE selecting current)
             if (currentEnergyMode === 'hyperfocus') {
                 // Only urgent/important tasks (>= 7)
-                upcoming = upcoming.filter(t => Number(t.importance) >= 7 || Number(t.urgency) >= 7);
-                const hasTomorrowTasks = upcoming.some(t => t.date === tomorrowStr);
+                sorted = sorted.filter(t => Number(t.importance) >= 7 || Number(t.urgency) >= 7);
+                const hasTomorrowTasks = sorted.some(t => t.date === tomorrowStr);
 
                 if (hasTomorrowTasks && window.hyperfocusChoice === null) {
                     window.hyperfocusChoice = confirm("Reveal highly important tasks for tomorrow?") ? 'show' : 'hide';
@@ -690,14 +687,23 @@
 
                 // Only allow today (and optionally tomorrow) - exclude all dates beyond tomorrow
                 if (window.hyperfocusChoice === 'show') {
-                    upcoming = upcoming.filter(t => t.date <= tomorrowStr);
+                    sorted = sorted.filter(t => t.date <= tomorrowStr);
                 } else {
-                    upcoming = upcoming.filter(t => t.date <= todayStr);
+                    sorted = sorted.filter(t => t.date <= todayStr);
                 }
             } else if (currentEnergyMode === 'normal') {
                 // Normal mode: only show Today and Tomorrow tasks
-                upcoming = upcoming.filter(t => t.date <= tomorrowStr);
+                sorted = sorted.filter(t => t.date <= tomorrowStr);
             }
+
+            if (sorted.length === 0) {
+                document.getElementById('current-task-container').innerHTML = `<p style="color:var(--text-color); opacity: 0.7; padding: 10px;">No tasks available.</p>`;
+                document.getElementById('upcoming-queue').innerHTML = `<p style="color:var(--text-color); opacity: 0.7; padding: 10px;">Queue empty.</p>`;
+                return;
+            }
+
+            const current = sorted[0];
+            let upcoming = sorted.slice(1);
 
             // Render Current Active Task (with task-item class for drag & drop swapping)
             const pts = calculatePoints(current);
@@ -876,31 +882,33 @@
             } else if (targetQueueId === 'upcoming-queue') {
                 tasks[taskIdx].pinned = false;
                 // User dragged Current Task OUT into Upcoming Queue -> demote it so next most urgent/important task takes over
-                const otherTasks = tasks.filter(t => t.id !== taskId);
-                if (otherTasks.length > 0) {
-                    const topOther = otherTasks.reduce((max, t) => {
-                        const score = (10 * Number(t.importance)) + (15 * Number(t.urgency));
-                        return score > max.score ? { score, task: t } : max;
-                    }, { score: -1, task: null });
-
-                    if (topOther.task) {
-                        const targetImp = Math.max(1, Number(topOther.task.importance) - 1);
-                        const targetUrg = Math.max(1, Number(topOther.task.urgency) - 1);
-                        tasks[taskIdx].importance = String(targetImp);
-                        tasks[taskIdx].urgency = String(targetUrg);
-                    }
-                }
             }
 
+            // Recalculate score based on current (unaltered) urgency and importance
             tasks[taskIdx].score = (10 * Number(tasks[taskIdx].importance)) + (15 * Number(tasks[taskIdx].urgency));
             TaskStore.setState({ tasks: tasks });
         }
 
         function completeSelfCare(chk, name) {
             if (chk.checked) {
+                const todayStr = getLocalDateString(new Date());
                 const state = TaskStore.getState();
+                const lastCompleted = state.habitCompletions?.[name];
+
+                if (lastCompleted === todayStr) {
+                    alert(`You already earned points for ${name} today!`);
+                    setTimeout(() => { chk.checked = false; }, 600);
+                    return;
+                }
+
                 const bonusPts = 10;
-                TaskStore.setState({ currentScore: state.currentScore + bonusPts });
+                const newCompletions = { ...(state.habitCompletions || {}) };
+                newCompletions[name] = todayStr;
+
+                TaskStore.setState({
+                    currentScore: state.currentScore + bonusPts,
+                    habitCompletions: newCompletions
+                });
                 alert(`Great job taking care of yourself! +${bonusPts} points for: ${name}`);
                 setTimeout(() => { chk.checked = false; }, 600);
             }
